@@ -24,4 +24,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/invoices/{id}', [InvoiceController::class, 'show']);
     Route::get('/invoices/{id}/render', [InvoiceController::class, 'render']);
     Route::get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
+
+    // NEW: Download PDF (nothing stored)
+    Route::get('/invoices/{id}/download', [InvoiceController::class, 'download']);
+    
+    // OPTIONAL: View PDF in browser
+    Route::get('/invoices/{id}/view-pdf', [InvoiceController::class, 'viewPdf']);
 });

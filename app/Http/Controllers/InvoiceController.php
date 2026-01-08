@@ -107,4 +107,44 @@ class InvoiceController extends Controller
 
         return $pdf->download("{$invoice->invoice_number}.pdf");
     }
+
+    /**
+     * Download PDF directly (no storage)
+     * GET /api/invoices/{id}/download
+     */
+    public function download($id)
+    {
+        $invoice = Invoice::with('items', 'user')->findOrFail($id);
+
+        // // Check ownership
+        // if ($invoice->user_id !== auth()->user()->id) {
+        //     return response()->json(['error' => 'Unauthorized'], 403);
+        // }
+
+        // Generate PDF and download immediately
+        $pdf = $this->templateService->generatePDF($invoice);
+        
+        return $pdf->download("invoice-{$invoice->invoice_number}.pdf");
+    }
+
+    /**
+     * View PDF in browser (for web frontend)
+     * GET /api/invoices/{id}/view-pdf
+     */
+    public function viewPdf($id)
+    {
+        $invoice = Invoice::with('items', 'user')->findOrFail($id);
+
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized'
+            ], 403);
+        }
+
+        // Stream PDF to browser (opens in browser instead of downloading)
+        $pdf = $this->templateService->generatePDF($invoice);
+        
+        return $pdf->stream("invoice-{$invoice->invoice_number}.pdf");
+    }
 }
