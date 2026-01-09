@@ -41,7 +41,7 @@ class InvoiceController extends Controller
         $validated['user_id'] = $request->user()->id;
 
         $invoice = $this->invoiceService->createInvoice($validated);
-        \Log::info($invoice);
+        // \Log::info($invoice);
 
         return response()->json([
             'success' => true,
@@ -146,5 +146,250 @@ class InvoiceController extends Controller
         $pdf = $this->templateService->generatePDF($invoice);
         
         return $pdf->stream("invoice-{$invoice->invoice_number}.pdf");
+    }
+
+    /**
+     * Send invoice (mark as sent)
+     * POST /api/invoices/{id}/send
+     */
+    public function send($id)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        // Check ownership
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        try {
+            $invoice->markAsSent();
+      
+            // TODO: Send email notification here
+            // Mail::to($invoice->user->email)->send(new InvoiceSent($invoice));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice sent successfully',
+                'data' => $invoice
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    /**
+     * Mark invoice as paid
+     * POST /api/invoices/{id}/mark-paid
+     */
+    public function markPaid($id, Request $request)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        // Check ownership (in real app, only admin can mark as paid)
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'amount' => 'nullable|numeric|min:0',
+            'payment_method' => 'nullable|string|max:50',
+            'payment_reference' => 'nullable|string|max:100',
+        ]);
+
+        try {
+            $invoice->markAsPaid(
+                $validated['amount'] ?? null,
+                $validated['payment_method'] ?? null,
+                $validated['payment_reference'] ?? null
+            );
+
+            // TODO: Send payment confirmation email
+            // Mail::to($invoice->user->email)->send(new PaymentReceived($invoice));
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice marked as paid',
+                'data' => $invoice
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    /**
+     * Cancel invoice
+     * POST /api/invoices/{id}/cancel
+     */
+    public function cancel($id, Request $request)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        // Check ownership
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $invoice->markAsCancelled($validated['reason'] ?? null);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice cancelled',
+                'data' => $invoice
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    /**
+     * Refund invoice
+     * POST /api/invoices/{id}/refund
+     */
+    public function refund($id, Request $request)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        // Check ownership (in real app, only admin can refund)
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        $validated = $request->validate([
+            'amount' => 'nullable|numeric|min:0',
+            'reason' => 'nullable|string|max:500',
+        ]);
+
+        try {
+            $invoice->markAsRefunded(
+                $validated['amount'] ?? null,
+                $validated['reason'] ?? null
+            );
+
+            // TODO: Process refund and send email
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice refunded',
+                'data' => $invoice
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    /**
+     * Update invoice (only if draft)
+     * PUT /api/invoices/{id}
+     */
+    public function update($id, Request $request)
+    {
+        $invoice = Invoice::with('items')->findOrFail($id);
+
+        // Check ownership
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        // Check if can be edited
+        if (!$invoice->canBeEdited()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Cannot edit invoice with status: {$invoice->status}"
+            ], 400);
+        }
+
+        $validated = $request->validate([
+            'tax' => 'nullable|numeric',
+            'currency' => 'nullable|string|size:3',
+            'due_date' => 'nullable|date',
+            'notes' => 'nullable|string',
+            'items' => 'sometimes|array|min:1',
+            'items.*.title' => 'required_with:items|string',
+            'items.*.description' => 'nullable|string',
+            'items.*.quantity' => 'required_with:items|integer|min:1',
+            'items.*.price' => 'required_with:items|numeric|min:0',
+        ]);
+        // $validated = $request->validated();
+
+        try {
+            // Update invoice fields
+            $invoice->update([
+                'tax' => $validated['tax'] ?? $invoice->tax,
+                'currency' => $validated['currency'] ?? $invoice->currency,
+                'due_date' => $validated['due_date'] ?? $invoice->due_date,
+                'notes' => $validated['notes'] ?? $invoice->notes,
+            ]);
+
+            // Update items if provided
+            if (isset($validated['items'])) {
+                $invoice->items()->delete();
+                
+                foreach ($validated['items'] as $item) {
+                    $invoice->items()->create([
+                        'title' => $item['title'],
+                        'description' => $item['description'] ?? null,
+                        'quantity' => $item['quantity'],
+                        'price' => $item['price'],
+                    ]);
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Invoice updated',
+                'data' => $invoice->fresh(['items'])
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage()
+            ], 400);
+        }
+    }
+
+    /**
+     * Delete invoice (only if draft)
+     * DELETE /api/invoices/{id}
+     */
+    public function destroy($id)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        // Check ownership
+        if ($invoice->user_id !== auth()->id()) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+
+        // Check if can be deleted
+        if (!$invoice->canBeDeleted()) {
+            return response()->json([
+                'success' => false,
+                'message' => "Cannot delete invoice with status: {$invoice->status}"
+            ], 400);
+        }
+
+        $invoice->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invoice deleted'
+        ]);
     }
 }

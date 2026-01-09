@@ -18,10 +18,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
 
-    // Invoice routes
+    // Invoice CRUD routes
     Route::get('/invoices', [InvoiceController::class, 'index']);
     Route::post('/invoices', [InvoiceController::class, 'store']);
     Route::get('/invoices/{id}', [InvoiceController::class, 'show']);
+    Route::put('/invoices/{id}', [InvoiceController::class, 'update']); // NEW
+    Route::delete('/invoices/{id}', [InvoiceController::class, 'destroy']); // NEW  
+
+    // Invoice Actions
+    Route::post('/invoices/{id}/send', [InvoiceController::class, 'send']); // NEW
+    Route::post('/invoices/{id}/mark-paid', [InvoiceController::class, 'markPaid']); // NEW
+    Route::post('/invoices/{id}/cancel', [InvoiceController::class, 'cancel']); // NEW
+    Route::post('/invoices/{id}/refund', [InvoiceController::class, 'refund']); // NEW
+
+    // Invoice Rendering
     Route::get('/invoices/{id}/render', [InvoiceController::class, 'render']);
     Route::get('/invoices/{id}/pdf', [InvoiceController::class, 'pdf']);
 
