@@ -4,6 +4,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CurrencyController;
 
 // Route::get('/user', function (Request $request) {
 //     return $request->user();
@@ -40,4 +41,10 @@ Route::middleware('auth:sanctum')->group(function () {
     
     // OPTIONAL: View PDF in browser
     Route::get('/invoices/{id}/view-pdf', [InvoiceController::class, 'viewPdf']);
+
+    // Currency routes (NEW)
+    Route::get('/currencies', [CurrencyController::class, 'index']);
+    Route::get('/currencies/base', [CurrencyController::class, 'getBase']);
+    Route::post('/currencies/convert', [CurrencyController::class, 'convert']);
+    Route::put('/currencies/{code}/rate', [CurrencyController::class, 'updateRate']);
 });

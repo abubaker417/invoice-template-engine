@@ -70,7 +70,7 @@ class InvoiceController extends Controller
     // GET /api/invoices/{id}/render - Render HTML
     public function render($id, Request $request)
     {
-        $invoice = Invoice::with('items', 'user')->findOrFail($id);
+        $invoice = Invoice::with('items', 'user')->findOrFail($id);        
 
         // Check ownership
         if ($invoice->user_id !== auth()->id()) {

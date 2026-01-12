@@ -9,10 +9,12 @@ use Barryvdh\DomPDF\Facade\Pdf;
 class TemplateService
 {
     private $mustache;
+    private $invoiceService;
 
-    public function __construct()
+    public function __construct(InvoiceService $invoiceService)
     {
         $this->mustache = new Mustache_Engine();
+        $this->invoiceService = $invoiceService;
     }
 
     public function renderInvoice($invoice, $templateId = null)
@@ -29,8 +31,9 @@ class TemplateService
         }
 
         // Get invoice data
-        $invoiceService = new InvoiceService();
-        $data = $invoiceService->getInvoiceData($invoice);
+        // $invoiceService = new InvoiceService();
+        // $data = $invoiceService->getInvoiceData($invoice);
+        $data = $this->invoiceService->getInvoiceData($invoice);
 
         // Render
         return $this->mustache->render($template->html_content, $data);

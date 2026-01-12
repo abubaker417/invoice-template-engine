@@ -4,9 +4,17 @@ namespace App\Services;
 
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\Currency;
 
 class InvoiceService
 {
+    private $currencyService;
+
+    public function __construct(CurrencyService $currencyService)
+    {
+        $this->currencyService = $currencyService;
+    }
+
     public function createInvoice(array $data)
     {
         // Generate invoice number
@@ -17,6 +25,11 @@ class InvoiceService
             STR_PAD_LEFT
         );
 
+        // Get exchange rate at creation time (FROZEN)
+        $currency = $data['currency'] ?? 'USD';
+        $exchangeRate = $this->currencyService->getExchangeRate($currency);
+        $baseCurrency = $this->currencyService->getBaseCurrency();
+
         // Create invoice
         $invoice = Invoice::create([
             'invoice_number' => $invoiceNumber,
@@ -24,6 +37,8 @@ class InvoiceService
             'status' => 'draft',
             'tax' => $data['tax'] ?? 0,
             'currency' => $data['currency'] ?? 'USD',
+            'exchange_rate' => $exchangeRate, // FROZEN at creation
+            'base_currency' => $baseCurrency->code,
             'issue_date' => $data['issue_date'] ?? now(),
             'due_date' => $data['due_date'] ?? now()->addDays(30),
             'notes' => $data['notes'] ?? null,
@@ -64,6 +79,15 @@ class InvoiceService
                 'due_date' => $invoice->due_date,
                 'status' => $invoice->status,
                 'notes' => $invoice->notes,
+                'currency' => [
+                    'code' => $invoice->currency,
+                    'symbol' => $currency->symbol ?? '$',
+                    'exchange_rate' => $invoice->exchange_rate,
+                ],
+                'base_currency' => [
+                    'code' => $invoice->base_currency,
+                    'symbol' => $baseCurrency->symbol ?? '$',
+                ],
             ],
             'items' => $invoice->items->map(function ($item) {
                 return [
@@ -79,6 +103,14 @@ class InvoiceService
                 'tax' => number_format($invoice->tax, 2),
                 'total' => number_format($invoice->total, 2),
                 'currency' => $invoice->currency,
+                'currency_symbol' => $currency->symbol ?? '$',
+                // Base currency amounts (for reference)
+                'subtotal_base' => number_format($invoice->subtotal_base, 2),
+                'tax_base' => number_format($invoice->tax_base, 2),
+                'total_base' => number_format($invoice->total_base, 2),
+                'base_currency' => $invoice->base_currency,
+                'base_currency_symbol' => $baseCurrency->symbol ?? '$',
+                'exchange_rate' => $invoice->exchange_rate,
             ],
         ];
     }

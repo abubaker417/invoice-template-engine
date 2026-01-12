@@ -1,23 +1,22 @@
 <?php
+// database/seeders/InvoiceTemplateSeeder.php
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\InvoiceTemplate;
 
 class InvoiceTemplateSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
-    public function run(): void
+    public function run()
     {
-        InvoiceTemplate::create([
-            'name' => 'Simple Invoice',
-            'is_active' => true,
-            'html_content' => $this->getTemplate()
-        ]);
+        InvoiceTemplate::updateOrCreate(
+            ['name' => 'Simple Invoice'],
+            [
+                'is_active' => true,
+                'html_content' => $this->getTemplate()
+            ]
+        );
     }
 
     private function getTemplate()
@@ -80,7 +79,7 @@ class InvoiceTemplateSeeder extends Seeder
                 }
                 .total-box {
                     float: right;
-                    width: 300px;
+                    width: 350px;
                 }
                 .total-row {
                     display: flex;
@@ -93,6 +92,12 @@ class InvoiceTemplateSeeder extends Seeder
                     font-weight: bold;
                     color: #007bff;
                     border-bottom: 3px solid #007bff;
+                }
+                .currency-note {
+                    font-size: 12px;
+                    color: #666;
+                    font-style: italic;
+                    margin-top: 5px;
                 }
             </style>
         </head>
@@ -134,11 +139,13 @@ class InvoiceTemplateSeeder extends Seeder
                     <tr>
                         <td>
                             <strong>{{title}}</strong><br>
+                            {{#description}}
                             <small>{{description}}</small>
+                            {{/description}}
                         </td>
                         <td style="text-align: center;">{{quantity}}</td>
-                        <td style="text-align: right;">{{price}}</td>
-                        <td style="text-align: right;">{{total}}</td>
+                        <td style="text-align: right;">{{invoice.currency.symbol}} {{price}}</td>
+                        <td style="text-align: right;">{{invoice.currency.symbol}} {{total}}</td>
                     </tr>
                     {{/items}}
                 </tbody>
@@ -147,16 +154,23 @@ class InvoiceTemplateSeeder extends Seeder
             <div class="total-box">
                 <div class="total-row">
                     <span>Subtotal:</span>
-                    <span>{{totals.subtotal}} {{totals.currency}}</span>
+                    <span>{{totals.currency_symbol}} {{totals.subtotal}}</span>
                 </div>
                 <div class="total-row">
                     <span>Tax:</span>
-                    <span>{{totals.tax}} {{totals.currency}}</span>
+                    <span>{{totals.currency_symbol}} {{totals.tax}}</span>
                 </div>
                 <div class="total-row grand-total">
-                    <span>Total:</span>
-                    <span>{{totals.total}} {{totals.currency}}</span>
+                    <span>Total ({{totals.currency}}):</span>
+                    <span>{{totals.currency_symbol}} {{totals.total}}</span>
                 </div>
+                
+                {{#totals.exchange_rate}}
+                <div class="currency-note">
+                    Exchange Rate: 1 {{totals.base_currency}} = {{totals.exchange_rate}} {{totals.currency}}<br>
+                    Equivalent: {{totals.base_currency_symbol}} {{totals.total_base}} {{totals.base_currency}}
+                </div>
+                {{/totals.exchange_rate}}
             </div>
 
             {{#invoice.notes}}

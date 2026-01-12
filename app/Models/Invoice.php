@@ -15,6 +15,11 @@ class Invoice extends Model
         'total',
         'amount_paid',
         'currency',
+        'exchange_rate',
+        'subtotal_base',
+        'tax_base',
+        'total_base',
+        'base_currency',
         'issue_date',
         'due_date',
         'sent_at',
@@ -37,6 +42,10 @@ class Invoice extends Model
         'tax' => 'decimal:2',
         'total' => 'decimal:2',
         'amount_paid' => 'decimal:2',
+        'exchange_rate' => 'decimal:6',
+        'subtotal_base' => 'decimal:2',
+        'tax_base' => 'decimal:2',
+        'total_base' => 'decimal:2',
     ];
 
     // Relationships
@@ -50,12 +59,37 @@ class Invoice extends Model
         return $this->belongsTo(User::class);
     }
 
-    // Calculate totals automatically
+    public function currencyModel()
+    {
+        return $this->belongsTo(Currency::class, 'currency', 'code');
+    }
+
+    // Calculate totals (with currency conversion)
     public function calculateTotals()
     {
         $this->subtotal = $this->items->sum('total');
         $this->total = $this->subtotal + $this->tax;
+        
+        // Convert to base currency
+        $this->subtotal_base = $this->subtotal / $this->exchange_rate;
+        $this->tax_base = $this->tax / $this->exchange_rate;
+        $this->total_base = $this->total / $this->exchange_rate;
+        
         $this->save();
+    }
+
+    // Get formatted amount in invoice currency
+    public function getFormattedTotal()
+    {
+        $currency = Currency::where('code', $this->currency)->first();
+        return $currency ? $currency->format($this->total) : $this->total;
+    }
+
+    // Get formatted amount in base currency
+    public function getFormattedTotalBase()
+    {
+        $currency = Currency::getBase();
+        return $currency ? $currency->format($this->total_base) : $this->total_base;
     }
 
     // ==========================================
